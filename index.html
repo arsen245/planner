@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Простий планер завдань з календарем: місяць, тиждень, день. Дані зберігаються у браузері.">
+  <meta name="theme-color" content="#2e7d32">
+  <title>Планер</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='4' width='20' height='18' rx='3' fill='%232e7d32'/%3E%3Crect x='2' y='4' width='20' height='5' rx='2' fill='%231b5e20'/%3E%3Crect x='6' y='12' width='4' height='3' fill='white'/%3E%3Crect x='14' y='12' width='4' height='3' fill='white'/%3E%3Crect x='6' y='17' width='4' height='3' fill='white'/%3E%3C/svg%3E">
+
+  <style>
+    /* ============ Базові змінні ============ */
+    :root {
+      --bg: #ffffff;
+      --text: #1d2b1f;
+      --muted: #5f6f62;
+      --faint: #a3b0a5;
+      --border: #dde5de;
+      --border-strong: #c5d3c7;
+
+      --green: #2e7d32;
+      --green-hover: #256628;
+      --green-soft: #e8f5e9;
+      --green-softer: #f5faf5;
+
+      --high: #d32f2f;
+      --high-bg: #fdecec;
+      --high-text: #a32020;
+      --medium: #f2b705;
+      --medium-bg: #fff6d6;
+      --medium-text: #7a5a00;
+      --low: #43a047;
+      --low-bg: #e9f6ea;
+      --low-text: #1f6b23;
+
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--text);
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+    /* ============ Кнопки ============ */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color .15s, border-color .15s;
+    }
+    .btn:hover { background: var(--green-softer); border-color: var(--green); }
+    .btn-primary { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-primary:hover { background: var(--green-hover); border-color: var(--green-hover); }
+    .btn-danger { color: var(--high); border-color: #efc0c0; }
+    .btn-danger:hover { background: var(--high-bg); border-color: var(--high); }
+    .btn-small { padding: 5px 10px; font-size: 13px; }
+    .btn-icon { width: 36px; height: 36px; padding: 0; font-size: 20px; line-height: 1; }
+
+    /* ============ Шапка ============ */
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
+      padding: 12px 20px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 700; color: var(--green); }
+    .brand svg { width: 24px; height: 24px; }
+    .nav { display: flex; gap: 6px; }
+    .period { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 600; }
+    .views {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    .views button {
+      padding: 7px 14px;
+      border: none;
+      border-right: 1px solid var(--border-strong);
+      background: #fff;
+      font-weight: 500;
+    }
+    .views button:last-child { border-right: none; }
+    .views button:hover { background: var(--green-softer); }
+    .views button[aria-pressed="true"] { background: var(--green); color: #fff; }
+
+    .banner {
+      margin: 12px 20px 0;
+      padding: 10px 14px;
+      border: 1px solid #efc0c0;
+      border-radius: var(--radius-sm);
+      background: var(--high-bg);
+      color: var(--high-text);
+      font-size: 14px;
+    }
+
+    /* ============ Основна область ============ */
+    main { flex: 1; padding: 16px 20px; }
+
+    /* ----- Місяць ----- */
+    .month {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .month-head {
+      padding: 8px 10px;
+      background: var(--green-softer);
+      color: var(--muted);
+      font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+    }
+    .month-head.weekend { color: var(--green); }
+    .cell {
+      min-width: 0; min-height: 118px;
+      display: flex; flex-direction: column; gap: 4px;
+      padding: 6px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .cell:hover { background: var(--green-softer); }
+    .cell.outside { background: #fafbfa; }
+    .cell.outside .day-num { color: var(--faint); }
+    .cell-head { display: flex; align-items: center; justify-content: space-between; }
+    .day-num {
+      width: 28px; height: 28px;
+      display: inline-grid; place-items: center;
+      padding: 0; border: none; border-radius: 50%;
+      background: transparent;
+      font-size: 14px; font-weight: 600;
+    }
+    .day-num:hover { background: var(--green-soft); }
+    .cell.today .day-num { background: var(--green); color: #fff; }
+    .cell-add {
+      width: 26px; height: 26px; padding: 0;
+      border: none; border-radius: var(--radius-sm);
+      background: transparent; color: var(--green);
+      font-size: 18px; line-height: 1;
+      opacity: 0;
+    }
+    .cell:hover .cell-add, .cell-add:focus-visible { opacity: 1; }
+    .cell-add:hover { background: var(--green-soft); }
+    @media (hover: none) { .cell-add { opacity: 1; } }
+    .cell-tasks { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+    .chip {
+      display: flex; align-items: center; gap: 5px;
+      width: 100%; min-width: 0;
+      padding: 3px 6px;
+      border: none; border-left: 3px solid var(--low);
+      border-radius: 4px;
+      background: var(--low-bg);
+      font-size: 12.5px; text-align: left;
+    }
+    .chip:hover { filter: brightness(.97); }
+    .chip-time { flex-shrink: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .chip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chip.done .chip-title { text-decoration: line-through; color: var(--muted); }
+    .more {
+      align-self: flex-start;
+      padding: 0 6px;
+      border: none; background: none;
+      color: var(--green); font-size: 12px; font-weight: 600;
+    }
+    .more:hover { text-decoration: underline; }
+
+    /* Кольори пріоритетів (спільні) */
+    .p-high   { border-left-color: var(--high); }
+    .p-medium { border-left-color: var(--medium); }
+    .p-low    { border-left-color: var(--low); }
+    .chip.p-high   { background: var(--high-bg); }
+    .chip.p-medium { background: var(--medium-bg); }
+    .chip.p-low    { background: var(--low-bg); }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .dot.p-high { background: var(--high); }
+    .dot.p-medium { background: var(--medium); }
+    .dot.p-low { background: var(--low); }
+
+    /* ----- Тиждень ----- */
+    .week {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .week-col { min-width: 0; min-height: 440px; display: flex; flex-direction: column; background: #fff; }
+    .week-col-head {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      width: 100%; padding: 10px;
+      border: none; border-bottom: 1px solid var(--border);
+      background: var(--green-softer);
+      text-align: left;
+    }
+    .week-col-head:hover { background: var(--green-soft); }
+    .wd { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .wn { font-size: 22px; font-weight: 700; line-height: 1.1; }
+    .wm { font-size: 12px; color: var(--muted); }
+    .week-col.today .week-col-head { background: var(--green-soft); }
+    .week-col.today .wn { color: var(--green); }
+    .week-col-body { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+    .add-inline {
+      margin-top: auto;
+      padding: 6px;
+      border: 1px dashed var(--border-strong); border-radius: var(--radius-sm);
+      background: #fff; color: var(--green);
+      font-size: 13px; font-weight: 600;
+    }
+    .add-inline:hover { border-color: var(--green); background: var(--green-softer); }
+
+    /* ----- Картка завдання (тиждень / день) ----- */
+    .task {
+      display: flex; align-items: flex-start; gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--low);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      text-align: left;
+    }
+    .task.p-high { border-left-color: var(--high); }
+    .task.p-medium { border-left-color: var(--medium); }
+    .task.p-low { border-left-color: var(--low); }
+    .task:hover { box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+    .task-compact { flex-direction: column; gap: 2px; padding: 6px 8px; font-size: 13px; cursor: pointer; }
+    .task-body { flex: 1; min-width: 0; cursor: pointer; }
+    .task-title { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .task-time { display: block; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+    .task-meta .task-time { display: inline; }
+    .task-note { margin: 6px 0 0; color: var(--muted); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .task.done .task-title { text-decoration: line-through; color: var(--muted); }
+    .task.done { background: #fafbfa; }
+    .task-check { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+    .badge.p-high { background: var(--high-bg); color: var(--high-text); }
+    .badge.p-medium { background: var(--medium-bg); color: var(--medium-text); }
+    .badge.p-low { background: var(--low-bg); color: var(--low-text); }
+
+    /* ----- День ----- */
+    .day { max-width: 780px; margin: 0 auto; }
+    .day-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .day-weekday { font-size: 20px; font-weight: 700; }
+    .day-weekday .today-tag {
+      margin-left: 8px; padding: 2px 8px; vertical-align: middle;
+      border-radius: 999px; background: var(--green-soft); color: var(--green);
+      font-size: 12px; font-weight: 600;
+    }
+    .day-summary { color: var(--muted); font-size: 14px; }
+    .day-list { display: flex; flex-direction: column; gap: 8px; }
+    .empty {
+      padding: 40px 16px;
+      border: 1px dashed var(--border-strong); border-radius: var(--radius);
+      color: var(--muted); text-align: center;
+    }
+
+    /* ============ Футер ============ */
+    .footer {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 13px;
+    }
+    .legend, .footer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .footer-actions .btn { color: var(--text); }
+    .shortcuts kbd {
+      padding: 1px 5px;
+      border: 1px solid var(--border-strong); border-radius: 4px;
+      background: var(--green-softer);
+      font-family: inherit; font-size: 12px;
+    }
+
+    /* ============ Діалог ============ */
+    dialog {
+      width: min(480px, calc(100vw - 24px));
+      max-height: calc(100vh - 24px);
+      padding: 0;
+      border: none; border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+      color: var(--text);
+    }
+    dialog::backdrop { background: rgba(20, 35, 22, .45); }
+    .form { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+    .form h2 { margin: 0; font-size: 18px; }
+    .field > label, .field > .label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
+    .optional { color: var(--muted); font-weight: 400; }
+    .input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      background: #fff;
+    }
+    .input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+    textarea.input { min-height: 76px; resize: vertical; }
+    .prio-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; border: none; }
+    .prio-option { position: relative; }
+    .prio-option input { position: absolute; opacity: 0; pointer-events: none; }
+    .prio-option span {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 10px;
+      border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      font-size: 13.5px; cursor: pointer;
+    }
+    .prio-option span:hover { border-color: var(--green); }
+    .prio-option input:checked + span { border-color: var(--green); background: var(--green-softer); box-shadow: inset 0 0 0 1px var(--green); font-weight: 600; }
+    .prio-option input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+    .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+    .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
+    .time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .time-row label { display: block; margin-bottom: 4px; font-size: 12.5px; color: var(--muted); }
+    .form-error { margin: 0; color: var(--high); font-size: 13.5px; }
+    .form-error:empty { display: none; }
+    .form-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
+    .form-actions .btn-danger { margin-right: auto; }
+
+    /* ============ Тост ============ */
+    .toast {
+      position: fixed; left: 50%; bottom: 20px; z-index: 100;
+      max-width: calc(100vw - 32px);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      background: #1d2b1f; color: #fff;
+      font-size: 14px;
+      transform: translate(-50%, 20px);
+      opacity: 0; pointer-events: none;
+      transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.error { background: var(--high); }
+
+    /* ============ Адаптивність ============ */
+    @media (max-width: 900px) {
+      .shortcuts { display: none; }
+      .cell { min-height: 96px; }
+    }
+
+    @media (max-width: 640px) {
+      body { font-size: 14px; }
+      .topbar {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas: "brand add" "period nav" "views views";
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      .brand { grid-area: brand; }
+      .add-btn { grid-area: add; }
+      .period { grid-area: period; font-size: 16px; }
+      .nav { grid-area: nav; }
+      .views { grid-area: views; display: flex; }
+      .views button { flex: 1; }
+      .banner { margin: 10px 12px 0; }
+      main { padding: 10px 8px; }
+
+      /* Місяць: замість назв — кольорові крапки, тап по дню відкриває день */
+      .month-head { padding: 6px 2px; text-align: center; font-size: 11px; }
+      .cell { min-height: 62px; padding: 4px 2px; align-items: center; gap: 3px; }
+      .cell-head { justify-content: center; }
+      .cell-add { display: none; }
+      .day-num { width: 26px; height: 26px; font-size: 13px; }
+      .cell-tasks { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 3px; }
+      .chip {
+        width: 7px; height: 7px; padding: 0;
+        border: none; border-radius: 50%;
+        pointer-events: none;
+      }
+      .chip.p-high { background: var(--high); }
+      .chip.p-medium { background: var(--medium); }
+      .chip.p-low { background: var(--low); }
+      .chip.done { opacity: .35; }
+      .chip-time, .chip-title { display: none; }
+      .more { padding: 0; font-size: 10px; line-height: 7px; pointer-events: none; }
+
+      /* Тиждень: дні у стовпчик */
+      .week { grid-template-columns: 1fr; }
+      .week-col { min-height: 0; flex-direction: row; }
+      .week-col-head {
+        width: 64px; flex-shrink: 0; align-items: center;
+        border-bottom: none; border-right: 1px solid var(--border);
+      }
+      .week-col-body { padding: 8px; }
+      .add-inline { margin-top: 0; }
+
+      .day-weekday { font-size: 17px; }
+      .footer { padding: 12px; }
+      .prio-group { grid-template-columns: 1fr; }
+      .form { padding: 16px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="18" rx="3" fill="#2e7d32"/><rect x="6" y="2" width="2" height="5" rx="1" fill="#1b5e20"/><rect x="16" y="2" width="2" height="5" rx="1" fill="#1b5e20"/><rect x="5" y="11" width="4" height="3" fill="#fff"/><rect x="10" y="11" width="4" height="3" fill="#fff"/><rect x="15" y="11" width="4" height="3" fill="#fff"/><rect x="5" y="16" width="4" height="3" fill="#fff"/><rect x="10" y="16" width="4" height="3" fill="#fff"/></svg>
+      Планер
+    </h1>
+    <div class="nav">
+      <button class="btn btn-icon" id="prevBtn" type="button" aria-label="Попередній період">&#8249;</button>
+      <button class="btn" id="todayBtn" type="button">Сьогодні</button>
+      <button class="btn btn-icon" id="nextBtn" type="button" aria-label="Наступний період">&#8250;</button>
+    </div>
+    <h2 class="period" id="periodLabel" aria-live="polite"></h2>
+    <div class="views" role="group" aria-label="Вид календаря">
+      <button type="button" data-view="month">Місяць</button>
+      <button type="button" data-view="week">Тиждень</button>
+      <button type="button" data-view="day">День</button>
+    </div>
+    <button class="btn btn-primary add-btn" id="addBtn" type="button">+ Завдання</button>
+  </header>
+
+  <div class="banner" id="storageBanner" role="alert" hidden>
+    Сховище браузера недоступне (можливо, приватний режим або заборонені cookies/дані сайтів).
+    Завдання працюватимуть, але <strong>зникнуть після закриття сторінки</strong>.
+  </div>
+
+  <main id="calendar" aria-live="polite"></main>
+
+  <footer class="footer">
+    <div class="legend" aria-label="Легенда пріоритетів">
+      <span><i class="dot p-high"></i>Пріоритетне</span>
+      <span><i class="dot p-medium"></i>Середнє</span>
+      <span><i class="dot p-low"></i>Непріоритетне</span>
+    </div>
+    <div class="footer-actions">
+      <span class="shortcuts">
+        <kbd>&larr;</kbd> <kbd>&rarr;</kbd> навігація · <kbd>T</kbd> сьогодні · <kbd>N</kbd> нове ·
+        <kbd>M</kbd>/<kbd>W</kbd>/<kbd>D</kbd> вид
+      </span>
+      <button class="btn btn-small" id="exportBtn" type="button" title="Зберегти всі завдання у JSON-файл">Експорт</button>
+      <button class="btn btn-small" id="importBtn" type="button" title="Завантажити завдання з JSON-файлу">Імпорт</button>
+      <input type="file" id="importInput" accept="application/json,.json" hidden>
+    </div>
+  </footer>
+
+  <dialog id="taskDialog" aria-labelledby="dialogTitle">
+    <form class="form" id="taskForm" novalidate>
+      <h2 id="dialogTitle">Нове завдання</h2>
+
+      <div class="field">
+        <label for="fTitle">Назва</label>
+        <input class="input" id="fTitle" name="title" type="text" maxlength="120" autocomplete="off" placeholder="Що потрібно зробити?">
+      </div>
+
+      <div class="field">
+        <label for="fDate">Дата</label>
+        <input class="input" id="fDate" name="date" type="date">
+      </div>
+
+      <fieldset class="field prio-group-wrap" style="border:none;margin:0;padding:0">
+        <legend class="label" style="padding:0;margin-bottom:5px;font-size:13px;font-weight:600">Пріоритет</legend>
+        <div class="prio-group">
+          <label class="prio-option"><input type="radio" name="priority" value="high"><span><i class="dot p-high"></i>Пріоритетне</span></label>
+          <label class="prio-option"><input type="radio" name="priority" value="medium"><span><i class="dot p-medium"></i>Середнє</span></label>
+          <label class="prio-option"><input type="radio" name="priority" value="low"><span><i class="dot p-low"></i>Непріоритетне</span></label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label class="check"><input type="checkbox" id="fHasTime" name="hasTime"> Вказати час <span class="optional">(необовʼязково)</span></label>
+        <div class="time-row" id="timeRow" hidden>
+          <div>
+            <label for="fStart">Початок</label>
+            <input class="input" id="fStart" name="start" type="time">
+          </div>
+          <div>
+            <label for="fEnd">Кінець <span class="optional">(необовʼязково)</span></label>
+            <input class="input" id="fEnd" name="end" type="time">
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fNote">Нотатка <span class="optional">(необовʼязково)</span></label>
+        <textarea class="input" id="fNote" name="note" maxlength="1000" placeholder="Деталі, посилання, підзадачі…"></textarea>
+      </div>
+
+      <div class="field" id="doneRow" hidden>
+        <label class="check"><input type="checkbox" id="fDone" name="done"> Виконано</label>
+      </div>
+
+      <p class="form-error" id="formError" role="alert"></p>
+
+      <div class="form-actions">
+        <button class="btn btn-danger" id="deleteBtn" type="button" hidden>Видалити</button>
+        <button class="btn" id="cancelBtn" type="button">Скасувати</button>
+        <button class="btn btn-primary" type="submit">Зберегти</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* ================= Константи ================= */
+    const STORAGE_KEY = 'planner.tasks.v1';
+    const SETTINGS_KEY = 'planner.settings.v1';
+    const SCHEMA_VERSION = 1;
+    const MAX_CHIPS = 3;
+    const TITLE_MAX = 120;
+    const NOTE_MAX = 1000;
+
+    const PRIORITIES = {
+      high:   { label: 'Пріоритетне',   order: 0 },
+      medium: { label: 'Середнє',       order: 1 },
+      low:    { label: 'Непріоритетне', order: 2 },
+    };
+    const VIEWS = ['month', 'week', 'day'];
+    const MONTHS_NOM = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+    const MONTHS_GEN = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+    const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+    const WEEKDAYS_FULL = ['Понеділок', 'Вівторок', 'Середа', 'Четвер', 'Пʼятниця', 'Субота', 'Неділя'];
+    const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+    /* ================= Дати ================= */
+    const pad = (n) => String(n).padStart(2, '0');
+    const toKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+    const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+    const weekdayIndex = (d) => (d.getDay() + 6) % 7; // 0 = понеділок
+    const startOfWeek = (d) => addDays(d, -weekdayIndex(d));
+    const isValidDateKey = (k) => DATE_RE.test(k) && toKey(fromKey(k)) === k;
+    const longDate = (d) => `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
+
+    /* ================= Утиліти ================= */
+    const $ = (sel) => document.querySelector(sel);
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+    /** Створює DOM-елемент. Текст завжди вставляється як textContent (захист від XSS). */
+    function el(tag, props = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const [key, value] of Object.entries(props)) {
+        if (value == null || value === false) continue;
+        if (key === 'class') node.className = value;
+        else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+        else node.setAttribute(key, value === true ? '' : value);
+      }
+      for (const child of children.flat()) {
+        if (child == null || child === false) continue;
+        node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+      }
+      return node;
+    }
+
+    function pluralTasks(n) {
+      const m10 = n % 10, m100 = n % 100;
+      return m10 >= 1 && m10 <= 4 && !(m100 >= 11 && m100 <= 14) ? 'завдання' : 'завдань';
+    }
+
+    const timeLabel = (t) => (t.start && t.end ? `${t.start}–${t.end}` : t.start ? `з ${t.start}` : '');
+
+    /* ================= Сховище (localStorage) ================= */
+    function sanitizeTask(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      if (typeof raw.title !== 'string' || !raw.title.trim()) return null;
+      if (typeof raw.date !== 'string' || !isValidDateKey(raw.date)) return null;
+      const start = TIME_RE.test(raw.start) ? raw.start : null;
+      const end = start && TIME_RE.test(raw.end) && raw.end > start ? raw.end : null;
+      return {
+        id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
+        title: raw.title.trim().slice(0, TITLE_MAX),
+        note: typeof raw.note === 'string' ? raw.note.slice(0, NOTE_MAX) : '',
+        date: raw.date,
+        priority: PRIORITIES[raw.priority] ? raw.priority : 'low',
+        start,
+        end,
+        done: Boolean(raw.done),
+        createdAt: Number(raw.createdAt) || Date.now(),
+        updatedAt: Number(raw.updatedAt) || Number(raw.createdAt) || Date.now(),
+      };
+    }
+
+    const storage = {
+      available: (() => {
+        try {
+          const k = '__planner_test__';
+          localStorage.setItem(k, '1');
+          localStorage.removeItem(k);
+          return true;
+        } catch { return false; }
+      })(),
+
+      loadTasks() {
+        if (!this.available) return [];
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        try {
+          const data = JSON.parse(raw);
+          const list = Array.isArray(data) ? data : (data && Array.isArray(data.tasks) ? data.tasks : []);
+          return list.map(sanitizeTask).filter(Boolean);
+        } catch (err) {
+          // Пошкоджені дані не губимо: відкладаємо копію під окремим ключем.
+          console.error('Planner: не вдалося прочитати дані', err);
+          try { localStorage.setItem(STORAGE_KEY + '.corrupted', raw); } catch { /* ignore */ }
+          return [];
+        }
+      },
+
+      saveTasks(tasks) {
+        if (!this.available) return false;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, tasks }));
+          return true;
+        } catch (err) {
+          console.error('Planner: не вдалося зберегти дані', err);
+          return false;
+        }
+      },
+
+      loadSettings() {
+        if (!this.available) return {};
+        try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; }
+      },
+
+      saveSettings(settings) {
+        if (!this.available) return;
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ }
+      },
+    };
+
+    /* ================= Стан ================= */
+    const settings = storage.loadSettings();
+    const state = {
+      tasks: storage.loadTasks(),
+      view: VIEWS.includes(settings.view) ? settings.view : 'month',
+      cursor: today(),
+      editingId: null,
+    };
+
+    function persist() {
+      if (!storage.available) return;
+      if (!storage.saveTasks(state.tasks)) {
+        toast('Не вдалося зберегти: сховище переповнене або недоступне. Зробіть експорт.', 'error');
+      }
+    }
+
+    function groupByDate(tasks) {
+      const map = new Map();
+      for (const t of tasks) {
+        if (!map.has(t.date)) map.set(t.date, []);
+        map.get(t.date).push(t);
+      }
+      for (const list of map.values()) list.sort(compareTasks);
+      return map;
+    }
+
+    /** Порядок: невиконані → з часом (за часом) → без часу (за пріоритетом) → за часом створення. */
+    function compareTasks(a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      if (a.start && b.start && a.start !== b.start) return a.start < b.start ? -1 : 1;
+      if (a.start && !b.start) return -1;
+      if (!a.start && b.start) return 1;
+      const p = PRIORITIES[a.priority].order - PRIORITIES[b.priority].order;
+      return p || a.createdAt - b.createdAt;
+    }
+
+    /* ================= DOM-посилання ================= */
+    const calendarEl = $('#calendar');
+    const periodLabel = $('#periodLabel');
+    const viewButtons = document.querySelectorAll('.views button');
+    const dialog = $('#taskDialog');
+    const form = $('#taskForm');
+    const f = {
+      title: $('#fTitle'), date: $('#fDate'), hasTime: $('#fHasTime'),
+      start: $('#fStart'), end: $('#fEnd'), note: $('#fNote'), done: $('#fDone'),
+    };
+    const timeRow = $('#timeRow');
+    const doneRow = $('#doneRow');
+    const deleteBtn = $('#deleteBtn');
+    const formError = $('#formError');
+    const toastEl = $('#toast');
+    const importInput = $('#importInput');
+
+    /* ================= Навігація ================= */
+    function periodContains(date) {
+      const c = state.cursor;
+      if (state.view === 'month') return date.getFullYear() === c.getFullYear() && date.getMonth() === c.getMonth();
+      if (state.view === 'week') return toKey(startOfWeek(date)) === toKey(startOfWeek(c));
+      return toKey(date) === toKey(c);
+    }
+
+    function navigate(delta) {
+      const c = state.cursor;
+      if (state.view === 'month') state.cursor = new Date(c.getFullYear(), c.getMonth() + delta, 1);
+      else if (state.view === 'week') state.cursor = addDays(c, 7 * delta);
+      else state.cursor = addDays(c, delta);
+      render();
+    }
+
+    function goToday() { state.cursor = today(); render(); }
+
+    function setView(view) {
+      if (!VIEWS.includes(view)) return;
+      state.view = view;
+      storage.saveSettings({ ...settings, view });
+      render();
+    }
+
+    /** Перемикання виду кнопками: якщо сьогодні в поточному періоді — фокусуємось на сьогодні. */
+    function switchView(view) {
+      if (view === state.view) return;
+      const t = today();
+      if (periodContains(t)) state.cursor = t;
+      else if (state.view === 'month') state.cursor = new Date(state.cursor.getFullYear(), state.cursor.getMonth(), 1);
+      setView(view);
+    }
+
+    function openDay(date) { state.cursor = date; setView('day'); }
+
+    function defaultDateKey() {
+      const t = today();
+      if (state.view === 'day') return toKey(state.cursor);
+      if (periodContains(t)) return toKey(t);
+      return toKey(state.view === 'week' ? startOfWeek(state.cursor) : state.cursor);
+    }
+
+    function periodText() {
+      const c = state.cursor;
+      if (state.view === 'month') return `${MONTHS_NOM[c.getMonth()]} ${c.getFullYear()}`;
+      if (state.view === 'day') return longDate(c);
+      const s = startOfWeek(c), e = addDays(s, 6);
+      if (s.getFullYear() !== e.getFullYear()) return `${longDate(s)} – ${longDate(e)}`;
+      if (s.getMonth() !== e.getMonth()) return `${s.getDate()} ${MONTHS_GEN[s.getMonth()]} – ${e.getDate()} ${MONTHS_GEN[e.getMonth()]} ${e.getFullYear()}`;
+      return `${s.getDate()}–${e.getDate()} ${MONTHS_GEN[e.getMonth()]} ${e.getFullYear()}`;
+    }
+
+    /* ================= Рендер ================= */
+    function render() {
+      const label = periodText();
+      periodLabel.textContent = label;
+      document.title = `${label} — Планер`;
+      viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
+
+      const byDate = groupByDate(state.tasks);
+      const view = state.view === 'month' ? renderMonth(byDate)
+        : state.view === 'week' ? renderWeek(byDate)
+        : renderDay(byDate);
+      calendarEl.replaceChildren(view);
+    }
+
+    function renderMonth(byDate) {
+      const y = state.cursor.getFullYear(), m = state.cursor.getMonth();
+      const start = startOfWeek(new Date(y, m, 1));
+      const end = addDays(startOfWeek(new Date(y, m + 1, 0)), 6);
+      const todayKey = toKey(today());
+
+      const grid = el('div', { class: 'month' });
+      WEEKDAYS_SHORT.forEach((w, i) => grid.append(el('div', { class: 'month-head' + (i > 4 ? ' weekend' : '') }, w)));
+
+      for (let d = start; d <= end; d = addDays(d, 1)) {
+        const date = d;
+        const key = toKey(date);
+        const tasks = byDate.get(key) || [];
+        const classes = ['cell'];
+        if (date.getMonth() !== m) classes.push('outside');
+        if (key === todayKey) classes.push('today');
+
+        const shown = tasks.slice(0, MAX_CHIPS);
+        const rest = tasks.length - shown.length;
+
+        grid.append(el('div', { class: classes.join(' '), onclick: () => openDay(date) },
+          el('div', { class: 'cell-head' },
+            el('button', {
+              class: 'day-num', type: 'button',
+              'aria-label': `${WEEKDAYS_FULL[weekdayIndex(date)]}, ${longDate(date)}, ${tasks.length} ${pluralTasks(tasks.length)}`,
+              onclick: (e) => { e.stopPropagation(); openDay(date); },
+            }, date.getDate()),
+            el('button', {
+              class: 'cell-add', type: 'button', title: 'Додати завдання',
+              'aria-label': `Додати завдання на ${longDate(date)}`,
+              onclick: (e) => { e.stopPropagation(); openEditor(null, key); },
+            }, '+'),
+          ),
+          el('div', { class: 'cell-tasks' },
+            shown.map((t) => el('button', {
+              class: `chip p-${t.priority}${t.done ? ' done' : ''}`, type: 'button',
+              title: [timeLabel(t), t.title].filter(Boolean).join(' · '),
+              onclick: (e) => { e.stopPropagation(); openEditor(t.id); },
+            },
+              t.start ? el('span', { class: 'chip-time' }, t.start) : null,
+              el('span', { class: 'chip-title' }, t.title),
+            )),
+            rest > 0 ? el('button', {
+              class: 'more', type: 'button',
+              onclick: (e) => { e.stopPropagation(); openDay(date); },
+            }, `+${rest}`) : null,
+          ),
+        ));
+      }
+      return grid;
+    }
+
+    function renderWeek(byDate) {
+      const start = startOfWeek(state.cursor);
+      const todayKey = toKey(today());
+      const wrap = el('div', { class: 'week' });
+
+      for (let i = 0; i < 7; i++) {
+        const date = addDays(start, i);
+        const key = toKey(date);
+        const tasks = byDate.get(key) || [];
+        wrap.append(el('section', { class: 'week-col' + (key === todayKey ? ' today' : '') },
+          el('button', {
+            class: 'week-col-head', type: 'button',
+            'aria-label': `Відкрити ${WEEKDAYS_FULL[i]}, ${longDate(date)}`,
+            onclick: () => openDay(date),
+          },
+            el('span', { class: 'wd' }, WEEKDAYS_SHORT[i]),
+            el('span', { class: 'wn' }, date.getDate()),
+            el('span', { class: 'wm' }, MONTHS_GEN[date.getMonth()].slice(0, 3)),
+          ),
+          el('div', { class: 'week-col-body' },
+            tasks.map(taskCompact),
+            el('button', {
+              class: 'add-inline', type: 'button',
+              'aria-label': `Додати завдання на ${longDate(date)}`,
+              onclick: () => openEditor(null, key),
+            }, '+ Додати'),
+          ),
+        ));
+      }
+      return wrap;
+    }
+
+    function renderDay(byDate) {
+      const date = state.cursor;
+      const key = toKey(date);
+      const tasks = byDate.get(key) || [];
+      const doneCount = tasks.filter((t) => t.done).length;
+      const isToday = key === toKey(today());
+
+      return el('div', { class: 'day' },
+        el('div', { class: 'day-head' },
+          el('div', {},
+            el('div', { class: 'day-weekday' },
+              WEEKDAYS_FULL[weekdayIndex(date)],
+              isToday ? el('span', { class: 'today-tag' }, 'Сьогодні') : null,
+            ),
+            el('div', { class: 'day-summary' },
+              tasks.length ? `${tasks.length} ${pluralTasks(tasks.length)} · виконано ${doneCount}` : 'Завдань немає'),
+          ),
+          el('button', { class: 'btn btn-primary', type: 'button', onclick: () => openEditor(null, key) }, '+ Додати'),
+        ),
+        tasks.length
+          ? el('div', { class: 'day-list' }, tasks.map(taskCard))
+          : el('div', { class: 'empty' }, 'На цей день завдань немає. Натисніть «+ Додати», щоб створити.'),
+      );
+    }
+
+    function taskCompact(t) {
+      const time = timeLabel(t);
+      return el('button', {
+        class: `task task-compact p-${t.priority}${t.done ? ' done' : ''}`, type: 'button',
+        title: `${PRIORITIES[t.priority].label}${time ? ' · ' + time : ''}`,
+        onclick: () => openEditor(t.id),
+      },
+        time ? el('span', { class: 'task-time' }, time) : null,
+        el('span', { class: 'task-title' }, t.title),
+      );
+    }
+
+    function taskCard(t) {
+      const check = el('input', { type: 'checkbox', class: 'task-check', 'aria-label': `Виконано: ${t.title}` });
+      check.checked = t.done;
+      check.addEventListener('change', () => toggleDone(t.id, check.checked));
+      const time = timeLabel(t);
+
+      return el('article', { class: `task p-${t.priority}${t.done ? ' done' : ''}` },
+        check,
+        el('div', { class: 'task-body', onclick: () => openEditor(t.id) },
+          el('span', { class: 'task-title' }, t.title),
+          el('div', { class: 'task-meta' },
+            time ? el('span', { class: 'task-time' }, time) : null,
+            el('span', { class: `badge p-${t.priority}` }, PRIORITIES[t.priority].label),
+          ),
+          t.note ? el('p', { class: 'task-note' }, t.note) : null,
+        ),
+        el('button', {
+          class: 'btn btn-small', type: 'button',
+          'aria-label': `Редагувати: ${t.title}`,
+          onclick: () => openEditor(t.id),
+        }, 'Змінити'),
+      );
+    }
+
+    /* ================= Операції над завданнями ================= */
+    function toggleDone(id, done) {
+      const t = state.tasks.find((x) => x.id === id);
+      if (!t) return;
+      t.done = done;
+      t.updatedAt = Date.now();
+      persist();
+      render();
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter((t) => t.id !== id);
+      persist();
+      render();
+    }
+
+    /* ================= Форма ================= */
+    function syncTimeFields() {
+      const on = f.hasTime.checked;
+      timeRow.hidden = !on;
+      f.start.disabled = !on;
+      f.end.disabled = !on;
+    }
+
+    function openEditor(id, dateKey) {
+      const t = id ? state.tasks.find((x) => x.id === id) : null;
+      state.editingId = t ? t.id : null;
+      form.reset();
+      formError.textContent = '';
+
+      $('#dialogTitle').textContent = t ? 'Редагувати завдання' : 'Нове завдання';
+      f.title.value = t ? t.title : '';
+      f.date.value = t ? t.date : (dateKey || defaultDateKey());
+      form.elements.priority.value = t ? t.priority : 'medium';
+      f.hasTime.checked = Boolean(t && t.start);
+      f.start.value = (t && t.start) || '';
+      f.end.value = (t && t.end) || '';
+      f.note.value = t ? t.note : '';
+      f.done.checked = Boolean(t && t.done);
+      doneRow.hidden = !t;
+      deleteBtn.hidden = !t;
+      syncTimeFields();
+
+      dialog.showModal();
+      f.title.focus();
+    }
+
+    function showError(message, field) {
+      formError.textContent = message;
+      if (field) field.focus();
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = f.title.value.trim();
+      const date = f.date.value;
+      if (!title) return showError('Вкажіть назву завдання.', f.title);
+      if (!isValidDateKey(date)) return showError('Вкажіть коректну дату.', f.date);
+
+      let start = null, end = null;
+      if (f.hasTime.checked) {
+        start = f.start.value || null;
+        end = f.end.value || null;
+        if (!start) return showError('Вкажіть час початку або вимкніть «Вказати час».', f.start);
+        if (end && end <= start) return showError('Час завершення має бути пізнішим за час початку.', f.end);
+      }
+
+      const data = {
+        title: title.slice(0, TITLE_MAX),
+        date,
+        priority: PRIORITIES[form.elements.priority.value] ? form.elements.priority.value : 'medium',
+        start,
+        end,
+        note: f.note.value.trim().slice(0, NOTE_MAX),
+        updatedAt: Date.now(),
+      };
+
+      const existing = state.editingId && state.tasks.find((x) => x.id === state.editingId);
+      if (existing) {
+        Object.assign(existing, data, { done: f.done.checked });
+      } else {
+        state.tasks.push({ id: uid(), ...data, done: false, createdAt: Date.now() });
+      }
+
+      persist();
+      dialog.close();
+      // Показуємо період, у якому опинилось завдання.
+      if (!periodContains(fromKey(date))) state.cursor = fromKey(date);
+      render();
+      toast(existing ? 'Завдання оновлено' : 'Завдання додано');
+    });
+
+    f.hasTime.addEventListener('change', () => {
+      syncTimeFields();
+      if (f.hasTime.checked) f.start.focus();
+    });
+
+    deleteBtn.addEventListener('click', () => {
+      const t = state.tasks.find((x) => x.id === state.editingId);
+      if (!t) return dialog.close();
+      if (!confirm(`Видалити завдання «${t.title}»?`)) return;
+      dialog.close();
+      deleteTask(t.id);
+      toast('Завдання видалено');
+    });
+
+    $('#cancelBtn').addEventListener('click', () => dialog.close());
+    // Клік по затемненому фону закриває діалог.
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { state.editingId = null; });
+
+    /* ================= Експорт / імпорт ================= */
+    $('#exportBtn').addEventListener('click', () => {
+      const payload = { version: SCHEMA_VERSION, exportedAt: new Date().toISOString(), tasks: state.tasks };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = el('a', { href: url, download: `planner-backup-${toKey(today())}.json` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`Експортовано: ${state.tasks.length} ${pluralTasks(state.tasks.length)}`);
+    });
+
+    $('#importBtn').addEventListener('click', () => importInput.click());
+
+    importInput.addEventListener('change', async () => {
+      const file = importInput.files[0];
+      importInput.value = '';
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        const list = Array.isArray(data) ? data : data && data.tasks;
+        if (!Array.isArray(list)) throw new Error('Невірний формат');
+        const incoming = list.map(sanitizeTask).filter(Boolean);
+        // Злиття за id: завдання з файлу замінюють однакові, нові — додаються.
+        const byId = new Map(state.tasks.map((t) => [t.id, t]));
+        incoming.forEach((t) => byId.set(t.id, t));
+        state.tasks = [...byId.values()];
+        persist();
+        render();
+        toast(`Імпортовано: ${incoming.length} ${pluralTasks(incoming.length)}`);
+      } catch (err) {
+        console.error(err);
+        toast('Не вдалося прочитати файл. Потрібна резервна копія планера у форматі JSON.', 'error');
+      }
+    });
+
+    /* ================= Тост ================= */
+    let toastTimer;
+    function toast(message, type = 'info') {
+      toastEl.textContent = message;
+      toastEl.className = 'toast show' + (type === 'error' ? ' error' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, type === 'error' ? 5000 : 2500);
+    }
+
+    /* ================= Події ================= */
+    $('#prevBtn').addEventListener('click', () => navigate(-1));
+    $('#nextBtn').addEventListener('click', () => navigate(1));
+    $('#todayBtn').addEventListener('click', goToday);
+    $('#addBtn').addEventListener('click', () => openEditor(null));
+    viewButtons.forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+
+    // Гарячі клавіші (за фізичною клавішею — працюють і в українській розкладці).
+    document.addEventListener('keydown', (e) => {
+      if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      const actions = {
+        ArrowLeft: () => navigate(-1),
+        ArrowRight: () => navigate(1),
+        KeyT: goToday,
+        KeyN: () => openEditor(null),
+        KeyM: () => switchView('month'),
+        KeyW: () => switchView('week'),
+        KeyD: () => switchView('day'),
+      };
+      const action = actions[e.code] || actions[e.key];
+      if (!action) return;
+      e.preventDefault();
+      action();
+    });
+
+    // Свайп вліво/вправо на телефоні — перехід між періодами.
+    let touchStart = null;
+    calendarEl.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      touchStart = { x: t.clientX, y: t.clientY };
+    }, { passive: true });
+    calendarEl.addEventListener('touchend', (e) => {
+      if (!touchStart) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+      touchStart = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) navigate(dx < 0 ? 1 : -1);
+    }, { passive: true });
+
+    // Синхронізація між вкладками: зміни в іншій вкладці одразу видно тут.
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) {
+        state.tasks = storage.loadTasks();
+        render();
+      }
+    });
+
+    // Якщо сторінка була відкрита через північ — оновити підсвітку «сьогодні».
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+    /* ================= Старт ================= */
+    if (!storage.available) $('#storageBanner').hidden = false;
+    render();
+  })();
+  </script>
+</body>
+</html>
