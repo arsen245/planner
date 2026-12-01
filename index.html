@@ -770,7 +770,6 @@
     function render() {
       const label = periodText();
       periodLabel.textContent = label;
-      document.title = `${label} — Планер`;
       viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
 
       const byDate = groupByDate(state.tasks);
