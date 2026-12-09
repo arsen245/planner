@@ -287,6 +287,70 @@
       color: var(--muted); text-align: center;
     }
 
+    /* ============ Таймер ============ */
+    .timer { font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .timer.running { color: var(--green); }
+    .timer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+    .timer-controls { display: inline-flex; gap: 4px; }
+    .tbtn {
+      width: 30px; height: 30px; padding: 0;
+      display: inline-grid; place-items: center;
+      border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      background: #fff; color: var(--green);
+    }
+    .tbtn svg { width: 16px; height: 16px; }
+    .tbtn:hover { background: var(--green-softer); border-color: var(--green); }
+    .tbtn[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+    .tbtn.t-stop { color: var(--high); }
+    .tbtn.t-stop:hover { background: var(--high-bg); border-color: var(--high); }
+    .tbtn.t-reset { color: var(--muted); }
+    .task-compact .tbtn { width: 26px; height: 26px; }
+    .task-compact .tbtn svg { width: 14px; height: 14px; }
+    .task-compact .timer-row { margin-top: 2px; }
+    .task-open {
+      display: block; width: 100%; padding: 0;
+      border: none; background: none; text-align: left; cursor: pointer;
+    }
+
+    /* Підсвітка завдань у роботі */
+    .task.is-running { background: var(--green-softer); box-shadow: 0 0 0 2px var(--green); }
+    .task.is-paused { outline: 2px dashed var(--green); outline-offset: 1px; }
+    .chip.is-running { box-shadow: inset 0 0 0 1.5px var(--green); font-weight: 600; }
+    .chip.is-paused { outline: 1.5px dashed var(--green); outline-offset: -1.5px; }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; animation: pulse 1.4s ease-in-out infinite; }
+    .live-dot.paused { background: var(--faint); animation: none; }
+    @keyframes pulse { 50% { opacity: .25; } }
+
+    /* Панель «В роботі» */
+    .active-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 20px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      background: var(--green-softer);
+    }
+    .active-bar-label { flex-shrink: 0; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    .active-item {
+      flex-shrink: 0;
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 4px 4px 10px;
+      border: 1px solid var(--border-strong); border-left-width: 4px;
+      border-radius: var(--radius-sm);
+      background: #fff;
+    }
+    .active-item.p-high { border-left-color: var(--high); }
+    .active-item.p-medium { border-left-color: var(--medium); }
+    .active-item.p-low { border-left-color: var(--low); }
+    .active-open {
+      max-width: 220px; padding: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      border: none; background: none; text-align: left; font-weight: 600;
+    }
+    .active-open:hover { color: var(--green); }
+    .active-open small { margin-left: 6px; color: var(--muted); font-weight: 400; }
+    .active-item .tbtn { width: 26px; height: 26px; }
+    .active-item .tbtn svg { width: 14px; height: 14px; }
+
     /* ============ Футер ============ */
     .footer {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
@@ -404,6 +468,13 @@
       .chip.done { opacity: .35; }
       .chip-time, .chip-title { display: none; }
       .more { padding: 0; font-size: 10px; line-height: 7px; pointer-events: none; }
+      .chip .live-dot { display: none; }
+      .chip.is-running { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px var(--green); }
+      .chip.is-paused { outline: none; box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px var(--faint); }
+      .active-bar { flex-wrap: wrap; padding: 8px 12px; }
+      .active-bar-label { flex-basis: 100%; }
+      .active-item { flex: 1 1 100%; min-width: 0; }
+      .active-open { flex: 1; min-width: 0; max-width: none; }
 
       /* Тиждень: дні у стовпчик */
       .week { grid-template-columns: 1fr; }
@@ -422,7 +493,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      * { transition: none !important; }
+      * { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
@@ -451,7 +522,9 @@
     Завдання працюватимуть, але <strong>зникнуть після закриття сторінки</strong>.
   </div>
 
-  <main id="calendar" aria-live="polite"></main>
+  <section class="active-bar" id="activeBar" aria-label="Завдання в роботі" hidden></section>
+
+  <main id="calendar"></main>
 
   <footer class="footer">
     <div class="legend" aria-label="Легенда пріоритетів">
@@ -535,7 +608,7 @@
     /* ================= Константи ================= */
     const STORAGE_KEY = 'planner.tasks.v1';
     const SETTINGS_KEY = 'planner.settings.v1';
-    const SCHEMA_VERSION = 1;
+    const SCHEMA_VERSION = 2; // v2: додано поле timer (зворотно сумісне з v1)
     const MAX_CHIPS = 3;
     const TITLE_MAX = 120;
     const NOTE_MAX = 1000;
@@ -550,6 +623,22 @@
     const MONTHS_GEN = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
     const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
     const WEEKDAYS_FULL = ['Понеділок', 'Вівторок', 'Середа', 'Четвер', 'Пʼятниця', 'Субота', 'Неділя'];
+    /**
+     * Стани таймера:
+     *   idle    — не запускався або скинутий (лише кнопка «Почати»);
+     *   running — іде відлік, завдання підсвічене;
+     *   paused  — у роботі, але на паузі;
+     *   stopped — роботу зупинено, накопичений час збережено.
+     */
+    const TIMER_STATES = ['idle', 'running', 'paused', 'stopped'];
+    const TICK_MS = 250;
+    // Стандартні піктограми (Material Icons, 24×24).
+    const ICONS = {
+      play: 'M8 5v14l11-7z',
+      pause: 'M6 5h4v14H6zm8 0h4v14h-4z',
+      stop: 'M6 6h12v12H6z',
+      reset: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
+    };
     const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -591,7 +680,37 @@
 
     const timeLabel = (t) => (t.start && t.end ? `${t.start}–${t.end}` : t.start ? `з ${t.start}` : '');
 
+    function icon(name) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', ICONS[name]);
+      path.setAttribute('fill', 'currentColor');
+      svg.append(path);
+      return svg;
+    }
+
+    /** 75 000 мс → «01:15», 3 725 000 мс → «1:02:05». */
+    function formatDuration(ms) {
+      const total = Math.floor(Math.max(0, ms) / 1000);
+      const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+      return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
     /* ================= Сховище (localStorage) ================= */
+    const newTimer = () => ({ status: 'idle', elapsed: 0, startedAt: null });
+
+    function sanitizeTimer(raw) {
+      if (!raw || typeof raw !== 'object' || !TIMER_STATES.includes(raw.status)) return newTimer();
+      const elapsed = Math.max(0, Number(raw.elapsed) || 0);
+      const startedAt = Number(raw.startedAt) > 0 ? Number(raw.startedAt) : null;
+      if (raw.status === 'idle') return newTimer();
+      if (raw.status === 'running' && !startedAt) return { status: 'paused', elapsed, startedAt: null };
+      return { status: raw.status, elapsed, startedAt: raw.status === 'running' ? startedAt : null };
+    }
+
     function sanitizeTask(raw) {
       if (!raw || typeof raw !== 'object') return null;
       if (typeof raw.title !== 'string' || !raw.title.trim()) return null;
@@ -607,6 +726,7 @@
         start,
         end,
         done: Boolean(raw.done),
+        timer: sanitizeTimer(raw.timer),
         createdAt: Number(raw.createdAt) || Date.now(),
         updatedAt: Number(raw.updatedAt) || Number(raw.createdAt) || Date.now(),
       };
@@ -698,6 +818,7 @@
 
     /* ================= DOM-посилання ================= */
     const calendarEl = $('#calendar');
+    const activeBarEl = $('#activeBar');
     const periodLabel = $('#periodLabel');
     const viewButtons = document.querySelectorAll('.views button');
     const dialog = $('#taskDialog');
@@ -777,6 +898,142 @@
         : state.view === 'week' ? renderWeek(byDate)
         : renderDay(byDate);
       calendarEl.replaceChildren(view);
+      renderActiveBar();
+      syncTicker();
+    }
+
+    /** Усі завдання в роботі (з будь-якого дня) — щоб їх не довелося шукати в календарі. */
+    function renderActiveBar() {
+      const active = state.tasks
+        .filter((t) => !t.done && (t.timer.status === 'running' || t.timer.status === 'paused'))
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
+      activeBarEl.hidden = active.length === 0;
+      activeBarEl.replaceChildren(
+        el('span', { class: 'active-bar-label' }, 'В роботі'),
+        ...active.map((t) => {
+          const d = fromKey(t.date);
+          return el('div', { class: `active-item p-${t.priority}` },
+            el('span', { class: 'live-dot' + (t.timer.status === 'paused' ? ' paused' : '') }),
+            el('button', {
+              class: 'active-open', type: 'button', title: `${t.title} — відкрити день`,
+              onclick: () => openDay(d),
+            }, t.title, el('small', {}, `${d.getDate()} ${MONTHS_GEN[d.getMonth()].slice(0, 3)}`)),
+            timerLabel(t),
+            timerControls(t),
+          );
+        }),
+      );
+    }
+
+    /* ================= Таймер ================= */
+    /**
+     * Час рахується як «накопичене + (зараз − момент запуску)».
+     * Так значення завжди точне: навіть якщо вкладка була у фоні чи закрита,
+     * а браузер пригальмовував setInterval. Простий лічильник «+1 секунда»
+     * у такому разі відставав би.
+     */
+    const timerElapsed = (t, now = Date.now()) =>
+      t.timer.elapsed + (t.timer.status === 'running' ? Math.max(0, now - t.timer.startedAt) : 0);
+
+    const runClass = (t) => (t.done ? '' : t.timer.status === 'running' ? ' is-running' : t.timer.status === 'paused' ? ' is-paused' : '');
+
+    function timerAction(id, action) {
+      const t = state.tasks.find((x) => x.id === id);
+      if (!t) return;
+      const tm = t.timer;
+      const now = Date.now();
+      switch (action) {
+        case 'start':
+          if (tm.status === 'running') return;
+          tm.status = 'running';
+          tm.startedAt = now;
+          break;
+        case 'pause':
+          if (tm.status !== 'running') return;
+          tm.elapsed = timerElapsed(t, now);
+          tm.status = 'paused';
+          tm.startedAt = null;
+          break;
+        case 'stop':
+          stopTimer(t, now);
+          break;
+        case 'reset':
+          tm.elapsed = 0;
+          if (tm.status === 'running') tm.startedAt = now;
+          else if (tm.status === 'stopped') tm.status = 'idle';
+          break;
+        default:
+          return;
+      }
+      t.updatedAt = now;
+      persist();
+      render();
+    }
+
+    /** Завершує роботу над завданням; накопичений час зберігається. */
+    function stopTimer(t, now = Date.now()) {
+      const tm = t.timer;
+      if (tm.status !== 'running' && tm.status !== 'paused') return;
+      tm.elapsed = timerElapsed(t, now);
+      tm.status = tm.elapsed > 0 ? 'stopped' : 'idle';
+      tm.startedAt = null;
+    }
+
+    function timerLabel(t) {
+      const running = t.timer.status === 'running' && !t.done;
+      const node = el('span', {
+        class: 'timer' + (running ? ' running' : ''),
+        title: 'Витрачений час',
+      }, formatDuration(timerElapsed(t)));
+      if (running) {
+        node.dataset.base = t.timer.elapsed;
+        node.dataset.start = t.timer.startedAt;
+      }
+      return node;
+    }
+
+    function timerControls(t) {
+      const s = t.timer.status;
+      const active = s === 'running' || s === 'paused';
+      const btn = (action, name, label, extra = {}) => el('button', {
+        class: `tbtn t-${action}`, type: 'button', title: label,
+        'aria-label': `${label}: ${t.title}`,
+        onclick: (e) => { e.stopPropagation(); timerAction(t.id, action); },
+        ...extra,
+      }, icon(name));
+
+      return el('div', { class: 'timer-controls' },
+        btn('start', 'play', s === 'paused' ? 'Продовжити' : 'Почати', { 'aria-pressed': String(s === 'running') }),
+        active ? btn('pause', 'pause', 'Пауза', { 'aria-pressed': String(s === 'paused') }) : null,
+        active ? btn('stop', 'stop', 'Зупинити') : null,
+        active || s === 'stopped' ? btn('reset', 'reset', 'Скинути таймер') : null,
+      );
+    }
+
+    /** Рядок таймера під завданням. Виконані завдання показують лише витрачений час. */
+    function timerRow(t) {
+      if (t.done) {
+        return t.timer.elapsed > 0 ? el('div', { class: 'timer-row' }, timerLabel(t)) : null;
+      }
+      return el('div', { class: 'timer-row', onclick: (e) => e.stopPropagation() },
+        timerControls(t),
+        t.timer.status !== 'idle' ? timerLabel(t) : null,
+      );
+    }
+
+    // Оновлюються лише текстові вузли таймерів, без перерендеру календаря.
+    let tickerId = null;
+    function tick() {
+      const now = Date.now();
+      for (const node of document.querySelectorAll('.timer[data-start]')) {
+        const text = formatDuration(Number(node.dataset.base) + Math.max(0, now - Number(node.dataset.start)));
+        if (node.textContent !== text) node.textContent = text;
+      }
+    }
+    function syncTicker() {
+      const anyRunning = state.tasks.some((t) => !t.done && t.timer.status === 'running');
+      if (anyRunning && !tickerId) tickerId = setInterval(tick, TICK_MS);
+      else if (!anyRunning && tickerId) { clearInterval(tickerId); tickerId = null; }
     }
 
     function renderMonth(byDate) {
@@ -814,10 +1071,11 @@
           ),
           el('div', { class: 'cell-tasks' },
             shown.map((t) => el('button', {
-              class: `chip p-${t.priority}${t.done ? ' done' : ''}`, type: 'button',
-              title: [timeLabel(t), t.title].filter(Boolean).join(' · '),
+              class: `chip p-${t.priority}${t.done ? ' done' : ''}${runClass(t)}`, type: 'button',
+              title: [runClass(t) ? 'В роботі' : '', timeLabel(t), t.title].filter(Boolean).join(' · '),
               onclick: (e) => { e.stopPropagation(); openEditor(t.id); },
             },
+              runClass(t) ? el('span', { class: 'live-dot' + (t.timer.status === 'paused' ? ' paused' : '') }) : null,
               t.start ? el('span', { class: 'chip-time' }, t.start) : null,
               el('span', { class: 'chip-title' }, t.title),
             )),
@@ -890,13 +1148,16 @@
 
     function taskCompact(t) {
       const time = timeLabel(t);
-      return el('button', {
-        class: `task task-compact p-${t.priority}${t.done ? ' done' : ''}`, type: 'button',
-        title: `${PRIORITIES[t.priority].label}${time ? ' · ' + time : ''}`,
-        onclick: () => openEditor(t.id),
-      },
-        time ? el('span', { class: 'task-time' }, time) : null,
-        el('span', { class: 'task-title' }, t.title),
+      return el('div', { class: `task task-compact p-${t.priority}${t.done ? ' done' : ''}${runClass(t)}` },
+        el('button', {
+          class: 'task-open', type: 'button',
+          title: `${PRIORITIES[t.priority].label}${time ? ' · ' + time : ''}`,
+          onclick: () => openEditor(t.id),
+        },
+          time ? el('span', { class: 'task-time' }, time) : null,
+          el('span', { class: 'task-title' }, t.title),
+        ),
+        timerRow(t),
       );
     }
 
@@ -906,7 +1167,7 @@
       check.addEventListener('change', () => toggleDone(t.id, check.checked));
       const time = timeLabel(t);
 
-      return el('article', { class: `task p-${t.priority}${t.done ? ' done' : ''}` },
+      return el('article', { class: `task p-${t.priority}${t.done ? ' done' : ''}${runClass(t)}` },
         check,
         el('div', { class: 'task-body', onclick: () => openEditor(t.id) },
           el('span', { class: 'task-title' }, t.title),
@@ -915,6 +1176,7 @@
             el('span', { class: `badge p-${t.priority}` }, PRIORITIES[t.priority].label),
           ),
           t.note ? el('p', { class: 'task-note' }, t.note) : null,
+          timerRow(t),
         ),
         el('button', {
           class: 'btn btn-small', type: 'button',
@@ -929,6 +1191,7 @@
       const t = state.tasks.find((x) => x.id === id);
       if (!t) return;
       t.done = done;
+      if (done) stopTimer(t);
       t.updatedAt = Date.now();
       persist();
       render();
@@ -1004,8 +1267,9 @@
       const existing = state.editingId && state.tasks.find((x) => x.id === state.editingId);
       if (existing) {
         Object.assign(existing, data, { done: f.done.checked });
+        if (existing.done) stopTimer(existing);
       } else {
-        state.tasks.push({ id: uid(), ...data, done: false, createdAt: Date.now() });
+        state.tasks.push({ id: uid(), ...data, done: false, timer: newTimer(), createdAt: Date.now() });
       }
 
       persist();
